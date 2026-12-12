@@ -1,0 +1,427 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Smart Maintenance Security Test</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#edf3f5;
+  color:#102d47;
+  font-family:Arial,sans-serif;
+}
+main{
+  max-width:600px;
+  margin:20px auto;
+  padding:14px;
+}
+header{
+  background:#102d47;
+  color:white;
+  padding:24px;
+  border-radius:16px 16px 0 0;
+}
+header small{color:#a8e1c3}
+h1{font-size:26px;margin:10px 0}
+section{
+  background:white;
+  padding:20px;
+  border-radius:0 0 16px 16px;
+}
+.notice{
+  background:#fff3d7;
+  padding:14px;
+  border-radius:10px;
+  font-size:14px;
+  line-height:1.6;
+}
+.status{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:15px 0;
+  border-bottom:1px solid #e5e7eb;
+  gap:10px;
+}
+.status strong{font-size:14px}
+button{
+  width:100%;
+  padding:16px;
+  margin-top:12px;
+  border:0;
+  border-radius:10px;
+  background:#00864a;
+  color:white;
+  font-size:16px;
+  font-weight:bold;
+  cursor:pointer;
+}
+button:disabled{opacity:.45}
+.secondary{background:#102d47}
+pre{
+  background:#edf3f5;
+  padding:16px;
+  border-radius:10px;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  line-height:1.6;
+}
+.pass{color:#00864a}
+.fail{color:#b42318}
+.wait{color:#a16207}
+footer{
+  text-align:center;
+  font-size:12px;
+  margin:18px;
+  color:#64748b;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header>
+  <small>FARM OPERATIONS - UAT</small>
+  <h1>Smart Maintenance</h1>
+  V1.6.3D.3 - External Security Test
+</header>
+
+<section>
+
+<div class="notice">
+  ทดสอบเฉพาะขณะที่ Access Gate เป็น OFF
+  ไม่ใช้ Token จริง ไม่สร้าง Session จริง
+  ไม่แก้ไขข้อมูลฟาร์ม
+</div>
+
+<h2>Security Guard</h2>
+
+<div class="status">
+  <strong>1. Backend Ping</strong>
+  <span id="test1" class="wait">WAIT</span>
+</div>
+
+<div class="status">
+  <strong>2. ปิด Legacy Access</strong>
+  <span id="test2" class="wait">WAIT</span>
+</div>
+
+<div class="status">
+  <strong>3. Legacy Access + Fake Token</strong>
+  <span id="test3" class="wait">WAIT</span>
+</div>
+
+<div class="status">
+  <strong>4. Secure Login ไม่มี Token</strong>
+  <span id="test4" class="wait">WAIT</span>
+</div>
+
+<div class="status">
+  <strong>5. Secure Login Token ปลอม</strong>
+  <span id="test5" class="wait">WAIT</span>
+</div>
+
+<div class="status">
+  <strong>6. Session ปลอม</strong>
+  <span id="test6" class="wait">WAIT</span>
+</div>
+
+<div class="status">
+  <strong>7. Logout ผิดรูปแบบ</strong>
+  <span id="test7" class="wait">WAIT</span>
+</div>
+
+<div class="status">
+  <strong>8. คำสั่งที่ไม่รู้จัก</strong>
+  <span id="test8" class="wait">WAIT</span>
+</div>
+
+<button id="runBtn" onclick="runTests()">
+  ทดสอบ Security Guard ทั้ง 8 รายการ
+</button>
+
+<h3>ผลการทดสอบ</h3>
+
+<pre id="result">พร้อมทดสอบ</pre>
+
+<button class="secondary" onclick="location.reload()">
+  เริ่มทดสอบใหม่
+</button>
+
+</section>
+
+<footer>
+  V1.6.3D.3 | UAT ONLY | Gate OFF
+</footer>
+
+</main>
+
+<script>
+
+const API_URL =
+'https://script.google.com/macros/s/AKfycbxWygh3aMeAhw4dECnW8NVi_Uk_mMI8shlOLXEsEq322sGqCi_YI0DBx-q8LYNcFR3O_A/exec';
+
+let busy = false;
+
+function setStatus(id, value, type) {
+  const el = document.getElementById(id);
+  el.textContent = value;
+  el.className = type;
+}
+
+function showResult(message, type) {
+  const el = document.getElementById('result');
+  el.textContent = message;
+  el.className = type || '';
+}
+
+async function callApi(payload) {
+
+  const controller = new AbortController();
+
+  const timer = setTimeout(
+    () => controller.abort(), 25000
+  );
+
+  try {
+
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      mode: 'cors',
+      credentials: 'omit',
+      redirect: 'follow',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      headers: {
+        'Content-Type': 'text/plain;charset=UTF-8'
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+
+    return {
+      httpOk: response.ok,
+      data: await response.json()
+    };
+
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function runTests() {
+
+  if (busy) return;
+
+  busy = true;
+
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true;
+
+  let passed = 0;
+  const lines = [];
+
+  const tests = [
+
+    {
+      id: 'test1',
+      name: 'Backend Ping',
+      payload: {action: 'ping'},
+      ok: true,
+      expected: 'Backend POST OK'
+    },
+
+    {
+      id: 'test2',
+      name: 'Legacy Access',
+      payload: {action: 'check_access'},
+      ok: false,
+      expected: 'LEGACY_ACCESS_DISABLED'
+    },
+
+    {
+      id: 'test3',
+      name: 'Legacy Access Fake Token',
+      payload: {
+        action: 'check_access',
+        idToken: 'invalid.token.test'
+      },
+      ok: false,
+      expected: 'LEGACY_ACCESS_DISABLED'
+    },
+
+    {
+      id: 'test4',
+      name: 'Secure Login Missing Token',
+      payload: {
+        action: 'secure_login'
+      },
+      ok: false,
+      expected: 'ACCESS_GATE_OFF'
+    },
+
+    {
+      id: 'test5',
+      name: 'Secure Login Fake Token',
+      payload: {
+        action: 'secure_login',
+        idToken: 'invalid.token.test'
+      },
+      ok: false,
+      expected: 'ACCESS_GATE_OFF'
+    },
+
+    {
+      id: 'test6',
+      name: 'Fake Session',
+      payload: {
+        action: 'check_session',
+        sessionToken: '0'.repeat(64)
+      },
+      ok: false,
+      expected: 'ACCESS_GATE_OFF'
+    },
+
+    {
+      id: 'test7',
+      name: 'Malformed Logout',
+      payload: {
+        action: 'secure_logout',
+        sessionToken: 'invalid'
+      },
+      ok: false,
+      expected: 'LOGOUT_FAILED'
+    },
+
+    {
+      id: 'test8',
+      name: 'Unknown Action',
+      payload: {
+        action: 'invalid'
+      },
+      ok: false,
+      expected: 'ACTION_DENIED'
+    }
+
+  ];
+
+  tests.forEach(test => {
+    setStatus(test.id, 'WAIT', 'wait');
+  });
+
+  try {
+
+    for (const test of tests) {
+
+      setStatus(test.id, 'TESTING', 'wait');
+
+      showResult(
+        lines.join('\n') +
+        '\nกำลังทดสอบ: ' + test.name
+      );
+
+      try {
+
+        const response =
+          await callApi(test.payload);
+
+        const data = response.data;
+
+        if (data.message === 'RATE_LIMIT') {
+
+          setStatus(test.id, 'LIMIT', 'wait');
+
+          lines.push(
+            'STOP: RATE_LIMIT'
+          );
+
+          lines.push(
+            'ทดสอบใหม่เมื่อเข้าสู่รอบนับถัดไป'
+          );
+
+          break;
+        }
+
+        const noSensitiveData =
+          !Object.prototype.hasOwnProperty.call(
+            data, 'sessionToken'
+          ) &&
+          !Object.prototype.hasOwnProperty.call(
+            data, 'sub'
+          );
+
+        const pass =
+          response.httpOk &&
+          data.ok === test.ok &&
+          data.message === test.expected &&
+          noSensitiveData;
+
+        setStatus(
+          test.id,
+          pass ? 'PASS' : 'FAIL',
+          pass ? 'pass' : 'fail'
+        );
+
+        if (pass) passed++;
+
+        lines.push(
+          (pass ? 'PASS: ' : 'FAIL: ') +
+          test.name
+        );
+
+        if (!pass) {
+
+          lines.push(
+            'STOP: ผลตอบกลับไม่ตรงตามเกณฑ์'
+          );
+
+          break;
+        }
+
+      } catch(e) {
+
+        setStatus(test.id, 'FAIL', 'fail');
+
+        lines.push(
+          'FAIL: NETWORK / API ERROR'
+        );
+
+        break;
+      }
+    }
+
+    lines.push('');
+    lines.push('TOTAL: ' + passed + '/8 PASS');
+
+    if (passed === 8) {
+
+      lines.push('');
+      lines.push(
+        'SUCCESS: External Security Test'
+      );
+      lines.push('Legacy Access Disabled');
+      lines.push('Access Gate OFF Confirmed');
+      lines.push('No Session Token Returned');
+    }
+
+    showResult(
+      lines.join('\n'),
+      passed === 8 ? 'pass' : 'fail'
+    );
+
+  } finally {
+
+    busy = false;
+    btn.disabled = false;
+  }
+}
+
+</script>
+</body>
+</html>
