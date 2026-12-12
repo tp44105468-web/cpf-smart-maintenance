@@ -1,0 +1,321 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Smart Maintenance V1.6.3C</title>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#edf3f5;
+  color:#102d47;
+  font-family:Arial,sans-serif;
+}
+main{
+  max-width:600px;
+  margin:20px auto;
+  padding:14px;
+}
+header{
+  background:#102d47;
+  color:white;
+  padding:24px;
+  border-radius:16px 16px 0 0;
+}
+header small{color:#a8e1c3}
+h1{font-size:26px;margin:10px 0}
+section{
+  background:white;
+  padding:20px;
+  border-radius:0 0 16px 16px;
+}
+.notice{
+  background:#fff3d7;
+  padding:14px;
+  border-radius:10px;
+  font-size:14px;
+  line-height:1.6;
+}
+.status{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:15px 0;
+  border-bottom:1px solid #e5e7eb;
+  gap:10px;
+}
+.status strong{font-size:14px}
+button{
+  width:100%;
+  padding:16px;
+  margin-top:12px;
+  border:0;
+  border-radius:10px;
+  background:#00864a;
+  color:white;
+  font-size:16px;
+  font-weight:bold;
+  cursor:pointer;
+}
+button:disabled{opacity:.45}
+pre{
+  background:#edf3f5;
+  padding:16px;
+  border-radius:10px;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  line-height:1.6;
+}
+.pass{color:#00864a}
+.fail{color:#b42318}
+.wait{color:#a16207}
+footer{
+  text-align:center;
+  font-size:12px;
+  margin:18px;
+  color:#64748b;
+}
+</style>
+</head>
+
+<body>
+<main>
+<header>
+  <small>FARM OPERATIONS - UAT</small>
+  <h1>Smart Maintenance</h1>
+  V1.6.3C - LINE Token Verification
+</header>
+
+<section>
+  <div class="notice">
+    ระบบทดสอบยืนยันตัวตนผ่าน LINE
+    ไม่อ่านหรือแก้ไขข้อมูลฟาร์มจริง
+    ไม่แสดง ID Token และข้อมูลส่วนบุคคล
+  </div>
+
+  <h2>ตรวจสอบตัวตนผู้ใช้งาน</h2>
+
+  <div class="status">
+    <strong>1. LIFF SDK</strong>
+    <span id="sdk" class="wait">WAIT</span>
+  </div>
+
+  <div class="status">
+    <strong>2. LINE Login</strong>
+    <span id="login" class="wait">WAIT</span>
+  </div>
+
+  <div class="status">
+    <strong>3. ID Token</strong>
+    <span id="token" class="wait">WAIT</span>
+  </div>
+
+  <div class="status">
+    <strong>4. Server Verification</strong>
+    <span id="server" class="wait">WAIT</span>
+  </div>
+
+  <button id="loginBtn" hidden
+          onclick="loginLine()">
+    เข้าสู่ระบบ LINE
+  </button>
+
+  <button id="verifyBtn" disabled
+          onclick="verifyToken()">
+    ทดสอบยืนยันตัวตน
+  </button>
+
+  <h3>ผลการตรวจสอบ</h3>
+  <pre id="result">กำลังเริ่มต้น LIFF SDK...</pre>
+
+  <button onclick="location.reload()">
+    เริ่มทดสอบใหม่
+  </button>
+</section>
+
+<footer>
+  V1.6.3C | UAT ONLY | No Database Writes
+</footer>
+</main>
+
+<script>
+const LIFF_ID = '2013102644-WE1pVIjr';
+
+const API_URL =
+'https://script.google.com/macros/s/AKfycbxWygh3aMeAhw4dECnW8NVi_Uk_mMI8shlOLXEsEq322sGqCi_YI0DBx-q8LYNcFR3O_A/exec';
+
+const TEST_URL =
+'https://tp44105468-web.github.io/cpf-smart-maintenance/liff-verify-test.html';
+
+function setStatus(id, value, type) {
+  const el = document.getElementById(id);
+  el.textContent = value;
+  el.className = type;
+}
+
+function showResult(message, type) {
+  const el = document.getElementById('result');
+  el.textContent = message;
+  el.className = type || '';
+}
+
+async function initApp() {
+  try {
+    await liff.init({liffId: LIFF_ID});
+
+    setStatus('sdk', 'PASS', 'pass');
+
+    if (!liff.isLoggedIn()) {
+      setStatus('login', 'LOGIN REQUIRED', 'wait');
+
+      if (!liff.isInClient()) {
+        document.getElementById('loginBtn').hidden = false;
+      }
+
+      showResult('กรุณาเข้าสู่ระบบ LINE');
+      return;
+    }
+
+    setStatus('login', 'PASS', 'pass');
+
+    if (!liff.getIDToken()) {
+      setStatus('token', 'FAIL', 'fail');
+      showResult('ไม่พบ ID Token กรุณาตรวจสอบ openid scope', 'fail');
+      return;
+    }
+
+    setStatus('token', 'PASS', 'pass');
+
+    document.getElementById('verifyBtn').disabled = false;
+
+    showResult(
+      'พร้อมทดสอบยืนยันตัวตนกับ Server',
+      'pass'
+    );
+
+  } catch(e) {
+    setStatus('sdk', 'FAIL', 'fail');
+    showResult('LIFF Initialization Failed', 'fail');
+  }
+}
+
+function loginLine() {
+  try {
+    if (!liff.isInClient() && !liff.isLoggedIn()) {
+      liff.login({redirectUri: TEST_URL});
+    }
+  } catch(e) {
+    showResult('LINE Login Failed', 'fail');
+  }
+}
+
+async function verifyToken() {
+  const btn = document.getElementById('verifyBtn');
+  btn.disabled = true;
+
+  setStatus('server', 'TESTING', 'wait');
+
+  showResult('กำลังตรวจสอบ ID Token กับ LINE...');
+
+  const controller = new AbortController();
+
+  const timer = setTimeout(
+    () => controller.abort(),
+    25000
+  );
+
+  try {
+    const idToken = liff.getIDToken();
+
+    if (!idToken) {
+      setStatus('token', 'FAIL', 'fail');
+      throw new Error('TOKEN_REQUIRED');
+    }
+
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      mode: 'cors',
+      credentials: 'omit',
+      redirect: 'follow',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      headers: {
+        'Content-Type': 'text/plain;charset=UTF-8'
+      },
+      body: JSON.stringify({
+        action: 'verify_line_token',
+        idToken: idToken
+      }),
+      signal: controller.signal
+    });
+
+    const data = await response.json();
+
+    const pass =
+      response.ok &&
+      data.ok === true &&
+      data.version === 'V1.6.3C' &&
+      data.message === 'LINE_TOKEN_VERIFIED' &&
+      data.mode === 'UAT_TEST_ONLY';
+
+    if (pass) {
+      setStatus('server', 'PASS', 'pass');
+
+      showResult(
+        'PASS\n' +
+        'HTTP Status: ' + response.status + '\n' +
+        'Version: V1.6.3C\n' +
+        'LINE_TOKEN_VERIFIED\n\n' +
+        'ยืนยันตัวตนกับ LINE สำเร็จ\n' +
+        'ยังไม่ได้กำหนดสิทธิ์เข้าถึงข้อมูลฟาร์ม',
+        'pass'
+      );
+
+    } else {
+      setStatus('server', 'FAIL', 'fail');
+
+      const allowed = [
+        'TOKEN_REQUIRED',
+        'TOKEN_DENIED',
+        'ACTION_DENIED',
+        'INVALID_REQUEST'
+      ];
+
+      const message = allowed.includes(data.message)
+        ? data.message
+        : 'UNEXPECTED_RESPONSE';
+
+      showResult(
+        'FAIL\n' +
+        'HTTP Status: ' + response.status + '\n' +
+        message,
+        'fail'
+      );
+    }
+
+  } catch(e) {
+    setStatus('server', 'FAIL', 'fail');
+
+    showResult(
+      e.name === 'AbortError'
+        ? 'FAIL: REQUEST TIMEOUT'
+        : 'FAIL: TOKEN / NETWORK / API ERROR',
+      'fail'
+    );
+
+  } finally {
+    clearTimeout(timer);
+    btn.disabled = false;
+  }
+}
+
+initApp();
+</script>
+</body>
+</html>
