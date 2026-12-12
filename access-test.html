@@ -1,0 +1,462 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Smart Maintenance V1.6.3D.2</title>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#edf3f5;
+  color:#102d47;
+  font-family:Arial,sans-serif;
+}
+main{
+  max-width:600px;
+  margin:20px auto;
+  padding:14px;
+}
+header{
+  background:#102d47;
+  color:white;
+  padding:24px;
+  border-radius:16px 16px 0 0;
+}
+header small{color:#a8e1c3}
+h1{font-size:26px;margin:10px 0}
+section{
+  background:white;
+  padding:20px;
+  border-radius:0 0 16px 16px;
+}
+.notice{
+  background:#fff3d7;
+  padding:14px;
+  border-radius:10px;
+  font-size:14px;
+  line-height:1.6;
+}
+.status{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:15px 0;
+  border-bottom:1px solid #e5e7eb;
+  gap:10px;
+}
+button{
+  width:100%;
+  padding:15px;
+  margin-top:10px;
+  border:0;
+  border-radius:10px;
+  background:#00864a;
+  color:white;
+  font-size:16px;
+  font-weight:bold;
+  cursor:pointer;
+}
+button:disabled{opacity:.45}
+button[hidden]{display:none!important}
+.secondary{background:#102d47}
+.warning{background:#a16207}
+pre{
+  background:#edf3f5;
+  padding:16px;
+  border-radius:10px;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  line-height:1.6;
+}
+.pass{color:#00864a}
+.fail{color:#b42318}
+.wait{color:#a16207}
+footer{
+  text-align:center;
+  font-size:12px;
+  margin:18px;
+  color:#64748b;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header>
+  <small>FARM OPERATIONS - UAT</small>
+  <h1>Smart Maintenance</h1>
+  V1.6.3D.2 - External Access Gate Test
+</header>
+
+<section>
+
+<div class="notice">
+  ทดสอบเฉพาะขณะที่ Access Gate เป็น OFF
+  ไม่แสดง ID Token หรือข้อมูลส่วนบุคคล
+  ไม่แก้ไขทะเบียนผู้ใช้งาน
+</div>
+
+<h2>สถานะ LINE Login</h2>
+
+<div class="status">
+  <strong>LIFF SDK</strong>
+  <span id="sdk" class="wait">WAIT</span>
+</div>
+
+<div class="status">
+  <strong>LINE Login</strong>
+  <span id="login" class="wait">WAIT</span>
+</div>
+
+<button id="loginBtn" hidden onclick="loginLine()">
+  เข้าสู่ระบบ LINE
+</button>
+
+<button id="reloginBtn" hidden
+        class="warning" onclick="reloginLine()">
+  เข้าสู่ระบบ LINE ใหม่
+</button>
+
+<h2>ทดสอบ Access Gate</h2>
+
+<div class="status">
+  <strong>1. ไม่มี Token</strong>
+  <span id="test1" class="wait">WAIT</span>
+</div>
+
+<div class="status">
+  <strong>2. Token ปลอม</strong>
+  <span id="test2" class="wait">WAIT</span>
+</div>
+
+<div class="status">
+  <strong>3. Token จริง</strong>
+  <span id="test3" class="wait">WAIT</span>
+</div>
+
+<div class="status">
+  <strong>4. Backend Ping</strong>
+  <span id="test4" class="wait">WAIT</span>
+</div>
+
+<button id="runBtn" disabled onclick="runTests()">
+  ทดสอบทั้ง 4 รายการ
+</button>
+
+<h3>ผลการทดสอบ</h3>
+
+<pre id="result">กำลังเริ่มต้นระบบ...</pre>
+
+<button class="secondary" onclick="location.reload()">
+  เริ่มทดสอบใหม่
+</button>
+
+</section>
+
+<footer>
+  V1.6.3D.2 | UAT ONLY | Gate OFF Test
+</footer>
+
+</main>
+
+<script>
+
+const LIFF_ID = '2013102644-WE1pVIjr';
+
+const API_URL =
+'https://script.google.com/macros/s/AKfycbxWygh3aMeAhw4dECnW8NVi_Uk_mMI8shlOLXEsEq322sGqCi_YI0DBx-q8LYNcFR3O_A/exec';
+
+const TEST_URL =
+'https://tp44105468-web.github.io/cpf-smart-maintenance/access-test.html';
+
+let initialized = false;
+let busy = false;
+
+function setStatus(id, value, type) {
+  const el = document.getElementById(id);
+  el.textContent = value;
+  el.className = type;
+}
+
+function showResult(message, type) {
+  const el = document.getElementById('result');
+  el.textContent = message;
+  el.className = type || '';
+}
+
+async function initApp() {
+  try {
+    await liff.init({liffId: LIFF_ID});
+
+    initialized = true;
+    setStatus('sdk', 'PASS', 'pass');
+
+    if (!liff.isLoggedIn()) {
+
+      setStatus('login', 'LOGIN REQUIRED', 'wait');
+
+      if (!liff.isInClient()) {
+        document.getElementById('loginBtn').hidden = false;
+      }
+
+      showResult('กรุณาเข้าสู่ระบบ LINE');
+      return;
+    }
+
+    setStatus('login', 'PASS', 'pass');
+
+    if (!liff.isInClient()) {
+      document.getElementById('reloginBtn').hidden = false;
+    }
+
+    if (!liff.getIDToken()) {
+      showResult(
+        'ไม่พบ ID Token กรุณาเข้าสู่ระบบใหม่',
+        'fail'
+      );
+      return;
+    }
+
+    document.getElementById('runBtn').disabled = false;
+
+    showResult(
+      'พร้อมทดสอบ\nตรวจสอบให้แน่ใจว่า Access Gate เป็น OFF'
+    );
+
+  } catch(e) {
+
+    setStatus('sdk', 'FAIL', 'fail');
+
+    showResult(
+      'LIFF Initialization Failed',
+      'fail'
+    );
+  }
+}
+
+function loginLine() {
+  if (!initialized || busy) return;
+
+  try {
+    if (!liff.isInClient() && !liff.isLoggedIn()) {
+      liff.login({redirectUri: TEST_URL});
+    }
+  } catch(e) {
+    showResult('LINE Login Failed', 'fail');
+  }
+}
+
+function reloginLine() {
+  if (!initialized || busy) return;
+
+  try {
+    if (liff.isInClient()) {
+      showResult('กรุณาเปิดผ่าน Chrome', 'wait');
+      return;
+    }
+
+    if (liff.isLoggedIn()) {
+      liff.logout();
+    }
+
+    location.replace(TEST_URL);
+
+  } catch(e) {
+    showResult('LINE Re-login Failed', 'fail');
+  }
+}
+
+async function callApi(payload) {
+
+  const controller = new AbortController();
+
+  const timer = setTimeout(
+    () => controller.abort(), 25000
+  );
+
+  try {
+
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      mode: 'cors',
+      credentials: 'omit',
+      redirect: 'follow',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      headers: {
+        'Content-Type': 'text/plain;charset=UTF-8'
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+
+    const data = await response.json();
+
+    return {
+      httpOk: response.ok,
+      status: response.status,
+      data: data
+    };
+
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function runTests() {
+
+  if (!initialized || busy) return;
+
+  const idToken = liff.getIDToken();
+
+  if (!idToken) {
+    showResult('กรุณาเข้าสู่ระบบ LINE ใหม่', 'fail');
+    return;
+  }
+
+  busy = true;
+
+  const btn = document.getElementById('runBtn');
+  const reloginBtn = document.getElementById('reloginBtn');
+
+  btn.disabled = true;
+  reloginBtn.disabled = true;
+
+  let passed = 0;
+  const lines = [];
+
+  const tests = [
+    {
+      id: 'test1',
+      name: 'Missing Token',
+      payload: {
+        action: 'check_access'
+      }
+    },
+    {
+      id: 'test2',
+      name: 'Fake Token',
+      payload: {
+        action: 'check_access',
+        idToken: 'invalid.token.test'
+      }
+    },
+    {
+      id: 'test3',
+      name: 'Real Token',
+      payload: {
+        action: 'check_access',
+        idToken: idToken
+      }
+    },
+    {
+      id: 'test4',
+      name: 'Backend Ping',
+      payload: {
+        action: 'ping'
+      }
+    }
+  ];
+
+  tests.forEach(t => {
+    setStatus(t.id, 'WAIT', 'wait');
+  });
+
+  try {
+
+    for (const test of tests) {
+
+      setStatus(test.id, 'TESTING', 'wait');
+
+      showResult(
+        lines.join('\n') +
+        '\nกำลังทดสอบ: ' + test.name
+      );
+
+      try {
+
+        const response = await callApi(test.payload);
+        const data = response.data;
+
+        const ping = test.id === 'test4';
+
+        const pass = response.httpOk && (
+          ping
+            ? data.ok === true &&
+              data.message === 'Backend POST OK'
+            : data.ok === false &&
+              data.version === 'V1.6.3D' &&
+              data.message === 'ACCESS_GATE_OFF'
+        );
+
+        setStatus(
+          test.id,
+          pass ? 'PASS' : 'FAIL',
+          pass ? 'pass' : 'fail'
+        );
+
+        if (pass) passed++;
+
+        lines.push(
+          (pass ? 'PASS: ' : 'FAIL: ') +
+          test.name
+        );
+
+        // หยุดทันทีหากไม่สามารถยืนยันว่า Gate ปิด
+        if (!ping && !pass) {
+
+          lines.push(
+            'STOP: ไม่สามารถยืนยัน Access Gate OFF'
+          );
+
+          break;
+        }
+
+      } catch(e) {
+
+        setStatus(test.id, 'FAIL', 'fail');
+
+        lines.push(
+          'FAIL: ' + test.name +
+          ' - NETWORK / API ERROR'
+        );
+
+        break;
+      }
+    }
+
+    lines.push('');
+    lines.push('TOTAL: ' + passed + '/4 PASS');
+
+    if (passed === 4) {
+      lines.push('');
+      lines.push('SUCCESS: External Access Gate Test');
+      lines.push('ACCESS_GATE_OFF confirmed');
+      lines.push('Backend Ping OK');
+    }
+
+    showResult(
+      lines.join('\n'),
+      passed === 4 ? 'pass' : 'fail'
+    );
+
+  } finally {
+
+    busy = false;
+    btn.disabled = false;
+    reloginBtn.disabled = false;
+  }
+}
+
+initApp();
+
+</script>
+</body>
+</html>
