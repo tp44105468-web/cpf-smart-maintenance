@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Maintenance | LIFF UAT</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f5;color:#163451;font:16px system-ui,sans-serif}main{max-width:480px;margin:24px auto;padding:16px}header{background:#102d47;color:white;padding:24px;border-radius:16px 16px 0 0}header small{color:#a8e1c3}h1{font-size:25px;margin:8px 0}section{background:white;padding:24px;border-radius:0 0 16px 16px}button{width:100%;padding:14px;margin:8px 0;border:0;border-radius:10px;background:#00864a;color:white;font:inherit;font-weight:bold}button:disabled{opacity:.5}button.secondary{background:#e7eef2;color:#163451}.notice{background:#fff3d7;padding:12px;border-radius:8px;font-size:14px}dl{display:grid;grid-template-columns:1fr 1fr;gap:12px}dt,dd{margin:0}dd{font-weight:600;overflow-wrap:anywhere}#status{white-space:pre-wrap;overflow-wrap:anywhere}footer{text-align:center;font-size:13px;color:#526674;margin:16px 0}
+</style>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+</head>
+<body><main><header><small>FARM OPERATIONS • UAT</small><h1>Smart Maintenance</h1><div>V1.6.3A — LINE LIFF Access Test</div></header><section><div class="notice">สำหรับทดสอบเท่านั้น • ไม่ส่งข้อมูลเข้าฐานข้อมูล • ไม่อนุมัติสิทธิ์จริง</div><h2>ตรวจสอบการเข้าใช้งาน</h2><dl><dt>เปิดหน้าเว็บ</dt><dd>สำเร็จ</dd><dt>LIFF SDK</dt><dd id="sdk">ตรวจสอบ...</dd><dt>เปิดภายใน LINE</dt><dd id="client">ยังไม่ทดสอบ</dd><dt>LINE Login</dt><dd id="loginState">ยังไม่ทดสอบ</dd></dl><button id="login" disabled>เข้าสู่ระบบด้วย LINE</button><button class="secondary" id="retry">ตรวจสอบอีกครั้ง</button><p id="status" role="status" aria-live="polite"></p></section><footer>QR Access Integration • Test only</footer></main>
+<script>
+'use strict';
+const LIFF_ID = ''; // Set the public LIFF ID after creating the LIFF app.
+const el = id => document.getElementById(id);
+async function init(){
+ el('login').disabled=true;
+ el('client').textContent='ยังไม่ทดสอบ';
+ el('loginState').textContent='ยังไม่ทดสอบ';
+ el('sdk').textContent=window.liff?'โหลดสำเร็จ':'โหลดไม่สำเร็จ';
+ if(!window.liff){el('status').textContent='ไม่สามารถโหลด LIFF SDK ได้';return;}
+ if(!LIFF_ID){el('status').textContent='หน้าเว็บพร้อมแล้ว รอสร้าง LIFF App และกำหนด LIFF ID';return;}
+ try{
+ await liff.init({liffId:LIFF_ID});
+ el('client').textContent=liff.isInClient()?'ใช่':'ไม่ใช่';
+ const logged=liff.isLoggedIn();
+ el('loginState').textContent=logged?'เข้าสู่ระบบแล้ว':'ยังไม่เข้าสู่ระบบ';
+ el('login').disabled=logged||liff.isInClient();
+ el('status').textContent=logged?'LINE Login ผ่านเบื้องต้น ยังไม่ได้ตรวจสอบสิทธิ์ฝั่ง Server':'กรุณาเข้าสู่ระบบด้วย LINE';
+ }catch(e){el('status').textContent='เริ่ม LIFF ไม่สำเร็จ กรุณาตรวจสอบการตั้งค่า LIFF App';}
+}
+el('login').addEventListener('click',()=>{try{liff.login({redirectUri:location.origin+location.pathname});}catch(e){el('status').textContent='เข้าสู่ระบบไม่สำเร็จ';}});
+el('retry').addEventListener('click',()=>location.reload());init();
+</script></body></html>
