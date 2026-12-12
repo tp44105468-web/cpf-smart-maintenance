@@ -30,7 +30,14 @@ async function init(){
  el('loginState').textContent=logged?'เข้าสู่ระบบแล้ว':'ยังไม่เข้าสู่ระบบ';
  el('login').disabled=logged||liff.isInClient();
  el('status').textContent=logged?'LINE Login ผ่านเบื้องต้น ยังไม่ได้ตรวจสอบสิทธิ์ฝั่ง Server':'กรุณาเข้าสู่ระบบด้วย LINE';
- }catch(e){el('status').textContent='เริ่ม LIFF ไม่สำเร็จ กรุณาตรวจสอบการตั้งค่า LIFF App';}
+ 
+}catch(e){
+  el('status').textContent =
+    'LIFF INIT ERROR\n' +
+    'Code: ' + (e.code || 'UNKNOWN') + '\n' +
+    'Message: ' + (e.message || 'No details');
+}
+
 }
 el('login').addEventListener('click',()=>{try{liff.login({redirectUri:location.origin+location.pathname});}catch(e){el('status').textContent='เข้าสู่ระบบไม่สำเร็จ';}});
 el('retry').addEventListener('click',()=>location.reload());init();
