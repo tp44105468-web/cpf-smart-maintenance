@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Smart Maintenance V1.6.3C</title>
+<title>Smart Maintenance V1.6.3D.1</title>
 
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 
@@ -64,6 +64,9 @@ button{
   cursor:pointer;
 }
 button:disabled{opacity:.45}
+button[hidden]{display:none!important}
+.secondary{background:#102d47}
+.warning{background:#a16207}
 pre{
   background:#edf3f5;
   padding:16px;
@@ -89,62 +92,70 @@ footer{
 <header>
   <small>FARM OPERATIONS - UAT</small>
   <h1>Smart Maintenance</h1>
-  V1.6.3C - LINE Token Verification
+  V1.6.3D.1 - LINE Re-login
 </header>
 
 <section>
-  <div class="notice">
-    ระบบทดสอบยืนยันตัวตนผ่าน LINE
-    ไม่อ่านหรือแก้ไขข้อมูลฟาร์มจริง
-    ไม่แสดง ID Token และข้อมูลส่วนบุคคล
-  </div>
 
-  <h2>ตรวจสอบตัวตนผู้ใช้งาน</h2>
+<div class="notice">
+  ระบบทดสอบยืนยันตัวตนผ่าน LINE
+  รองรับการเข้าสู่ระบบใหม่เมื่อ Token ใช้งานไม่ได้
+  ไม่อ่านหรือแก้ไขข้อมูลฟาร์มจริง
+</div>
 
-  <div class="status">
-    <strong>1. LIFF SDK</strong>
-    <span id="sdk" class="wait">WAIT</span>
-  </div>
+<h2>ตรวจสอบตัวตนผู้ใช้งาน</h2>
 
-  <div class="status">
-    <strong>2. LINE Login</strong>
-    <span id="login" class="wait">WAIT</span>
-  </div>
+<div class="status">
+  <strong>1. LIFF SDK</strong>
+  <span id="sdk" class="wait">WAIT</span>
+</div>
 
-  <div class="status">
-    <strong>3. ID Token</strong>
-    <span id="token" class="wait">WAIT</span>
-  </div>
+<div class="status">
+  <strong>2. LINE Login</strong>
+  <span id="login" class="wait">WAIT</span>
+</div>
 
-  <div class="status">
-    <strong>4. Server Verification</strong>
-    <span id="server" class="wait">WAIT</span>
-  </div>
+<div class="status">
+  <strong>3. ID Token</strong>
+  <span id="token" class="wait">WAIT</span>
+</div>
 
-  <button id="loginBtn" hidden
-          onclick="loginLine()">
-    เข้าสู่ระบบ LINE
-  </button>
+<div class="status">
+  <strong>4. Server Verification</strong>
+  <span id="server" class="wait">WAIT</span>
+</div>
 
-  <button id="verifyBtn" disabled
-          onclick="verifyToken()">
-    ทดสอบยืนยันตัวตน
-  </button>
+<button id="loginBtn" hidden onclick="loginLine()">
+  เข้าสู่ระบบ LINE
+</button>
 
-  <h3>ผลการตรวจสอบ</h3>
-  <pre id="result">กำลังเริ่มต้น LIFF SDK...</pre>
+<button id="verifyBtn" disabled onclick="verifyToken()">
+  ทดสอบยืนยันตัวตน
+</button>
 
-  <button onclick="location.reload()">
-    เริ่มทดสอบใหม่
-  </button>
+<button id="reloginBtn" hidden
+        class="warning" onclick="reloginLine()">
+  เข้าสู่ระบบ LINE ใหม่
+</button>
+
+<h3>ผลการตรวจสอบ</h3>
+
+<pre id="result">กำลังเริ่มต้น LIFF SDK...</pre>
+
+<button class="secondary" onclick="location.reload()">
+  เริ่มทดสอบใหม่
+</button>
+
 </section>
 
 <footer>
-  V1.6.3C | UAT ONLY | No Database Writes
+  V1.6.3D.1 | UAT ONLY | No Database Writes
 </footer>
+
 </main>
 
 <script>
+
 const LIFF_ID = '2013102644-WE1pVIjr';
 
 const API_URL =
@@ -152,6 +163,9 @@ const API_URL =
 
 const TEST_URL =
 'https://tp44105468-web.github.io/cpf-smart-maintenance/liff-verify-test.html';
+
+let busy = false;
+let initialized = false;
 
 function setStatus(id, value, type) {
   const el = document.getElementById(id);
@@ -165,13 +179,22 @@ function showResult(message, type) {
   el.className = type || '';
 }
 
+function showRelogin() {
+  document.getElementById('reloginBtn').hidden = false;
+}
+
 async function initApp() {
   try {
-    await liff.init({liffId: LIFF_ID});
+    await liff.init({
+      liffId: LIFF_ID
+    });
+
+    initialized = true;
 
     setStatus('sdk', 'PASS', 'pass');
 
     if (!liff.isLoggedIn()) {
+
       setStatus('login', 'LOGIN REQUIRED', 'wait');
 
       if (!liff.isInClient()) {
@@ -184,9 +207,18 @@ async function initApp() {
 
     setStatus('login', 'PASS', 'pass');
 
+    showRelogin();
+
     if (!liff.getIDToken()) {
+
       setStatus('token', 'FAIL', 'fail');
-      showResult('ไม่พบ ID Token กรุณาตรวจสอบ openid scope', 'fail');
+
+      showResult(
+        'ไม่พบ ID Token\n' +
+        'กรุณาเข้าสู่ระบบ LINE ใหม่',
+        'fail'
+      );
+
       return;
     }
 
@@ -200,28 +232,98 @@ async function initApp() {
     );
 
   } catch(e) {
+
     setStatus('sdk', 'FAIL', 'fail');
-    showResult('LIFF Initialization Failed', 'fail');
+
+    showResult(
+      'LIFF Initialization Failed',
+      'fail'
+    );
   }
 }
 
 function loginLine() {
+
+  if (!initialized || busy) return;
+
   try {
+
     if (!liff.isInClient() && !liff.isLoggedIn()) {
-      liff.login({redirectUri: TEST_URL});
+
+      liff.login({
+        redirectUri: TEST_URL
+      });
+
     }
+
   } catch(e) {
-    showResult('LINE Login Failed', 'fail');
+
+    showResult(
+      'LINE Login Failed',
+      'fail'
+    );
+  }
+}
+
+function reloginLine() {
+
+  if (!initialized || busy) return;
+
+  try {
+
+    if (liff.isInClient()) {
+
+      showResult(
+        'กรุณาปิดหน้าต่าง LIFF แล้วเปิดใหม่\n' +
+        'หากยังไม่สำเร็จ ให้เปิดหน้าทดสอบผ่าน Chrome',
+        'wait'
+      );
+
+      return;
+    }
+
+    busy = true;
+
+    document.getElementById('verifyBtn').disabled = true;
+    document.getElementById('reloginBtn').disabled = true;
+
+    if (liff.isLoggedIn()) {
+      liff.logout();
+    }
+
+    location.replace(TEST_URL);
+
+  } catch(e) {
+
+    busy = false;
+
+    document.getElementById('reloginBtn').disabled = false;
+
+    showResult(
+      'ไม่สามารถเริ่มเข้าสู่ระบบใหม่ได้\n' +
+      'กรุณากดเริ่มทดสอบใหม่',
+      'fail'
+    );
   }
 }
 
 async function verifyToken() {
+
+  if (!initialized || busy) return;
+
+  busy = true;
+
   const btn = document.getElementById('verifyBtn');
+  const reloginBtn = document.getElementById('reloginBtn');
+
   btn.disabled = true;
+  reloginBtn.disabled = true;
 
   setStatus('server', 'TESTING', 'wait');
 
-  showResult('กำลังตรวจสอบ ID Token กับ LINE...');
+  showResult(
+    'กำลังตรวจสอบ ID Token กับ LINE...'
+  );
 
   const controller = new AbortController();
 
@@ -230,28 +332,47 @@ async function verifyToken() {
     25000
   );
 
+  let requireLogin = false;
+
   try {
+
     const idToken = liff.getIDToken();
 
     if (!idToken) {
+
+      requireLogin = true;
+
       setStatus('token', 'FAIL', 'fail');
-      throw new Error('TOKEN_REQUIRED');
+      setStatus('server', 'FAIL', 'fail');
+
+      showResult(
+        'ไม่พบ ID Token\n' +
+        'กรุณาเข้าสู่ระบบ LINE ใหม่',
+        'fail'
+      );
+
+      showRelogin();
+      return;
     }
 
     const response = await fetch(API_URL, {
+
       method: 'POST',
       mode: 'cors',
       credentials: 'omit',
       redirect: 'follow',
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
+
       headers: {
         'Content-Type': 'text/plain;charset=UTF-8'
       },
+
       body: JSON.stringify({
         action: 'verify_line_token',
         idToken: idToken
       }),
+
       signal: controller.signal
     });
 
@@ -265,12 +386,14 @@ async function verifyToken() {
       data.mode === 'UAT_TEST_ONLY';
 
     if (pass) {
+
       setStatus('server', 'PASS', 'pass');
 
       showResult(
         'PASS\n' +
         'HTTP Status: ' + response.status + '\n' +
-        'Version: V1.6.3C\n' +
+        'Frontend: V1.6.3D.1\n' +
+        'Verify API: V1.6.3C\n' +
         'LINE_TOKEN_VERIFIED\n\n' +
         'ยืนยันตัวตนกับ LINE สำเร็จ\n' +
         'ยังไม่ได้กำหนดสิทธิ์เข้าถึงข้อมูลฟาร์ม',
@@ -278,28 +401,42 @@ async function verifyToken() {
       );
 
     } else {
+
       setStatus('server', 'FAIL', 'fail');
 
-      const allowed = [
-        'TOKEN_REQUIRED',
-        'TOKEN_DENIED',
-        'ACTION_DENIED',
-        'INVALID_REQUEST'
-      ];
+      if (
+        data.message === 'TOKEN_DENIED' ||
+        data.message === 'TOKEN_REQUIRED'
+      ) {
 
-      const message = allowed.includes(data.message)
-        ? data.message
-        : 'UNEXPECTED_RESPONSE';
+        requireLogin = true;
 
-      showResult(
-        'FAIL\n' +
-        'HTTP Status: ' + response.status + '\n' +
-        message,
-        'fail'
-      );
+        setStatus('token', 'RE-LOGIN', 'wait');
+
+        showRelogin();
+
+        showResult(
+          'FAIL\n' +
+          'HTTP Status: ' + response.status + '\n' +
+          data.message + '\n\n' +
+          'ไม่สามารถยืนยัน Token ได้\n' +
+          'กรุณากดเข้าสู่ระบบ LINE ใหม่',
+          'fail'
+        );
+
+      } else {
+
+        showResult(
+          'FAIL\n' +
+          'HTTP Status: ' + response.status + '\n' +
+          'API RESPONSE ERROR',
+          'fail'
+        );
+      }
     }
 
   } catch(e) {
+
     setStatus('server', 'FAIL', 'fail');
 
     showResult(
@@ -310,12 +447,18 @@ async function verifyToken() {
     );
 
   } finally {
+
     clearTimeout(timer);
-    btn.disabled = false;
+
+    busy = false;
+
+    btn.disabled = requireLogin;
+    reloginBtn.disabled = false;
   }
 }
 
 initApp();
+
 </script>
 </body>
 </html>
