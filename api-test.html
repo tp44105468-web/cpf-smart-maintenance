@@ -1,0 +1,188 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Maintenance API UAT</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#edf3f5;
+  color:#102d47;
+  font-family:Arial,sans-serif;
+}
+main{
+  max-width:600px;
+  margin:20px auto;
+  padding:14px;
+}
+header{
+  background:#102d47;
+  color:white;
+  padding:24px;
+  border-radius:16px 16px 0 0;
+}
+header small{color:#a8e1c3}
+h1{font-size:26px;margin:12px 0}
+section{
+  background:white;
+  padding:20px;
+  border-radius:0 0 16px 16px;
+}
+.notice{
+  background:#fff3d7;
+  padding:14px;
+  border-radius:10px;
+  font-size:14px;
+}
+button{
+  width:100%;
+  padding:16px;
+  margin:6px 0;
+  border:0;
+  border-radius:10px;
+  background:#00864a;
+  color:white;
+  font-size:16px;
+  font-weight:bold;
+}
+button:disabled{opacity:.5}
+pre{
+  background:#edf3f5;
+  padding:16px;
+  border-radius:10px;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  line-height:1.6;
+}
+.pass{color:#00864a}
+.fail{color:#b42318}
+footer{
+  text-align:center;
+  font-size:13px;
+  margin:18px;
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <small>FARM OPERATIONS - UAT</small>
+  <h1>Smart Maintenance</h1>
+  V1.6.3B - API Connection Test
+</header>
+<section>
+  <div class="notice">
+    สำหรับทดสอบเท่านั้น ไม่ส่ง LINE Token
+    ไม่อ่านหรือแก้ไขข้อมูลฟาร์มจริง
+  </div>
+
+  <h2>ตรวจสอบ Backend</h2>
+
+  <button onclick="testApi('GET')">
+    1. ทดสอบ Backend GET
+  </button>
+
+  <button onclick="testApi('POST','ping')">
+    2. ทดสอบ Backend POST
+  </button>
+
+  <button onclick="testApi('POST','invalid')">
+    3. ทดสอบปฏิเสธคำสั่ง
+  </button>
+
+  <h3>ผลการทดสอบ</h3>
+  <pre id="result">พร้อมทดสอบ</pre>
+</section>
+<footer>V1.6.3B | Test only</footer>
+</main>
+
+<script>
+const API_URL =
+'https://script.google.com/macros/s/AKfycbxWygh3aMeAhw4dECnW8NVi_Uk_mMI8shlOLXEsEq322sGqCi_YI0DBx-q8LYNcFR3O_A/exec';
+
+async function testApi(method, action) {
+  const result = document.getElementById('result');
+  const buttons = document.querySelectorAll('button');
+
+  buttons.forEach(b => b.disabled = true);
+  result.className = '';
+  result.textContent = 'กำลังทดสอบ ' + method;
+
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(), 25000
+  );
+
+  const start = performance.now();
+
+  try {
+    const options = {
+      method: method,
+      mode: 'cors',
+      credentials: 'omit',
+      redirect: 'follow',
+      cache: 'no-store',
+      signal: controller.signal
+    };
+
+    if (method === 'POST') {
+      options.headers = {
+        'Content-Type': 'text/plain;charset=UTF-8'
+      };
+      options.body = JSON.stringify({action:action});
+    }
+
+    const response = await fetch(API_URL, options);
+    const raw = await response.text();
+
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch(e) {
+      throw new Error(
+        'HTTP ' + response.status +
+        ' - Response is not JSON'
+      );
+    }
+
+    const expected =
+      action === 'invalid'
+      ? data.ok === false &&
+        data.message === 'ACTION_DENIED'
+      : data.ok === true &&
+        data.version === 'V1.6.3B' &&
+        data.mode === 'UAT_TEST_ONLY' &&
+        data.message === 'Backend ' + method + ' OK';
+
+    const pass = response.ok && expected;
+
+    result.className = pass ? 'pass' : 'fail';
+
+    result.textContent =
+      (pass ? 'PASS' : 'FAIL') +
+      '\nHTTP Status: ' + response.status +
+      '\nMethod: ' + method +
+      '\nTime: ' +
+      Math.round(performance.now()-start) + ' ms' +
+      '\n\nResponse:\n' +
+      JSON.stringify(data,null,2);
+
+  } catch(e) {
+    result.className = 'fail';
+    result.textContent =
+      'FAIL\n' +
+      'Method: ' + method +
+      '\nError: ' + e.name +
+      '\nMessage: ' + e.message +
+      '\n\nตรวจสอบ Network / CORS / Deployment';
+  } finally {
+    clearTimeout(timer);
+    buttons.forEach(b => b.disabled = false);
+  }
+}
+</script>
+</body>
+</html>
