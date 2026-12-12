@@ -12,7 +12,9 @@
 <body><main><header><small>FARM OPERATIONS • UAT</small><h1>Smart Maintenance</h1><div>V1.6.3A — LINE LIFF Access Test</div></header><section><div class="notice">สำหรับทดสอบเท่านั้น • ไม่ส่งข้อมูลเข้าฐานข้อมูล • ไม่อนุมัติสิทธิ์จริง</div><h2>ตรวจสอบการเข้าใช้งาน</h2><dl><dt>เปิดหน้าเว็บ</dt><dd>สำเร็จ</dd><dt>LIFF SDK</dt><dd id="sdk">ตรวจสอบ...</dd><dt>เปิดภายใน LINE</dt><dd id="client">ยังไม่ทดสอบ</dd><dt>LINE Login</dt><dd id="loginState">ยังไม่ทดสอบ</dd></dl><button id="login" disabled>เข้าสู่ระบบด้วย LINE</button><button class="secondary" id="retry">ตรวจสอบอีกครั้ง</button><p id="status" role="status" aria-live="polite"></p></section><footer>QR Access Integration • Test only</footer></main>
 <script>
 'use strict';
-const LIFF_ID = ''; // Set the public LIFF ID after creating the LIFF app.
+
+const LIFF_ID = '2013102644-WE1pVljr';
+
 const el = id => document.getElementById(id);
 async function init(){
  el('login').disabled=true;
