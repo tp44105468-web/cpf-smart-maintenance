@@ -178,9 +178,12 @@ async function init() {
     const isGroup =
       context && context.type === 'group';
 
-    const permission =
-      inClient &&
-      liff.isApiAvailable('sendMessages');
+    
+const permission =
+  inClient &&
+  (await liff.permission.query(
+    'chat_message.write'
+  )).state === 'granted';
 
     status('client', inClient);
     status('group', !!isGroup);
