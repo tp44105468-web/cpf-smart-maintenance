@@ -206,9 +206,11 @@ async function init() {
 
     status('sdk', false);
 
-    result.textContent =
-      'เริ่มต้น LIFF ไม่สำเร็จ ' +
-      'กรุณาตรวจสอบการตั้งค่า';
+ 
+result.textContent =
+  'LIFF ERROR CODE: ' +
+  String(error.code || 'UNKNOWN');
+
 
   }
 }
