@@ -1,0 +1,254 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+ content="width=device-width, initial-scale=1">
+<title>CPF Smart Maintenance - LINE Test</title>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  padding:16px;
+  background:#edf3f5;
+  color:#102d47;
+  font-family:Arial,sans-serif;
+}
+main{
+  max-width:500px;
+  margin:auto;
+}
+header{
+  background:#102d47;
+  color:white;
+  padding:22px;
+  border-radius:16px 16px 0 0;
+}
+section{
+  background:white;
+  padding:20px;
+  border-radius:0 0 16px 16px;
+}
+h1{font-size:24px;margin:8px 0}
+.notice{
+  background:#fff3d7;
+  padding:14px;
+  border-radius:10px;
+  line-height:1.6;
+}
+.status{
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  padding:14px 0;
+  border-bottom:1px solid #ddd;
+}
+.preview{
+  background:#f1f7f4;
+  border-left:4px solid #00864a;
+  padding:16px;
+  margin:18px 0;
+  white-space:pre-wrap;
+  line-height:1.7;
+}
+button{
+  width:100%;
+  padding:16px;
+  background:#00864a;
+  color:white;
+  border:0;
+  border-radius:10px;
+  font-size:17px;
+  font-weight:bold;
+}
+button:disabled{opacity:.4}
+.pass{color:#00864a}
+.fail{color:#b42318}
+#result{
+  overflow-wrap:anywhere;
+  padding:12px 0;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header>
+  <small>CPF SMART MAINTENANCE</small>
+  <h1>ทดสอบแจ้งซ่อมผ่าน LINE</h1>
+  V1.6.3E - LINE UAT
+</header>
+
+<section>
+
+<div class="notice">
+  ทดสอบส่งข้อความเข้า LINE เท่านั้น
+  ไม่สร้างใบงานจริง
+  ไม่บันทึกข้อมูลลง Google Sheets
+</div>
+
+<div class="status">
+  LINE SDK
+  <strong id="sdk">WAIT</strong>
+</div>
+
+<div class="status">
+  LIFF Browser
+  <strong id="client">WAIT</strong>
+</div>
+
+<div class="status">
+  Group Chat
+  <strong id="group">WAIT</strong>
+</div>
+
+<div class="status">
+  Message Permission
+  <strong id="permission">WAIT</strong>
+</div>
+
+<h3>ตัวอย่างข้อความแจ้งซ่อม</h3>
+
+<div id="preview" class="preview"></div>
+
+<button id="sendBtn" disabled>
+  ส่งข้อความทดสอบเข้า LINE
+</button>
+
+<div id="result" role="status"></div>
+
+</section>
+</main>
+
+<script>
+
+const LIFF_ID = '2013102644-WE1pVIjr';
+
+const message = [
+  '🔧 CPF Smart Maintenance',
+  '⚠️ ทดสอบระบบเท่านั้น',
+  '',
+  'เลขใบงาน: TEST-001',
+  'ฟาร์มตัวอย่าง: สระบัว',
+  'หน่วย: คลอด',
+  'โรงเรือน: 05',
+  'อุปกรณ์: ระบบ EVAP',
+  'อาการเสีย: ทดสอบปั๊มน้ำ',
+  'ความเร่งด่วน: สูง',
+  'สถานะ: ข้อมูลจำลอง',
+  '',
+  'ไม่ใช่ใบงานจริง'
+].join('\n');
+
+const button =
+  document.getElementById('sendBtn');
+
+const result =
+  document.getElementById('result');
+
+document.getElementById(
+  'preview'
+).textContent = message;
+
+function status(id, pass) {
+  const el = document.getElementById(id);
+  el.textContent = pass ? 'PASS' : 'FAIL';
+  el.className = pass ? 'pass' : 'fail';
+}
+
+async function init() {
+
+  try {
+
+    await liff.init({
+      liffId: LIFF_ID
+    });
+
+    status('sdk', true);
+
+    const inClient = liff.isInClient();
+
+    const context = liff.getContext();
+
+    const isGroup =
+      context && context.type === 'group';
+
+    const permission =
+      inClient &&
+      liff.isApiAvailable('sendMessages');
+
+    status('client', inClient);
+    status('group', !!isGroup);
+    status('permission', !!permission);
+
+    if (
+      inClient &&
+      isGroup &&
+      permission
+    ) {
+      button.disabled = false;
+
+      result.textContent =
+        'พร้อมส่งข้อความทดสอบ';
+    } else {
+      result.textContent =
+        'กรุณาเปิดลิงก์ LIFF ' +
+        'จากกลุ่ม LINE โดยตรง ' +
+        'และอนุญาตสิทธิ์ส่งข้อความ';
+    }
+
+  } catch (error) {
+
+    status('sdk', false);
+
+    result.textContent =
+      'เริ่มต้น LIFF ไม่สำเร็จ ' +
+      'กรุณาตรวจสอบการตั้งค่า';
+
+  }
+}
+
+button.addEventListener('click', async () => {
+
+  button.disabled = true;
+
+  try {
+
+    await liff.sendMessages([
+      {
+        type: 'text',
+        text: message
+      }
+    ]);
+
+    result.textContent =
+      'PASS: ส่งข้อความสำเร็จ';
+
+    result.className = 'pass';
+
+    button.textContent =
+      'ส่งข้อความแล้ว ✓';
+
+  } catch (error) {
+
+    result.textContent =
+      'ส่งข้อความไม่สำเร็จ' +
+      ' | Code: ' +
+      String(error.code || 'UNKNOWN');
+
+    result.className = 'fail';
+
+    button.disabled = false;
+  }
+});
+
+init();
+
+</script>
+</body>
+</html>
