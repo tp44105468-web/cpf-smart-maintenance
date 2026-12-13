@@ -10,7 +10,9 @@
 'use strict';
 const LIFF_ID='2013102644-WE1pVIjr';
 const FARM_CODE='SB';
-const API_URL=''; // Set only to a verified DEV deployment URL. Never use STAGING here.
+
+const API_URL='https://script.google.com/macros/s/AKfycbyugd2Pr2g5nkVzoAasBUiP-kIVc3odAoo8G4Bz9eyGLF2Pl6yHQ6vr30_kz2cGqZz9VQ/exec';
+
 let pendingCreate=null, sending=false, apiReady=false;
 let profile=null, session=null, jobs=[], technicians=[];
 let lineSending=false, refreshEpoch=0, actionBusy=false;
