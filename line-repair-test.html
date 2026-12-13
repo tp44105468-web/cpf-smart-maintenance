@@ -207,9 +207,13 @@ async function init() {
     status('sdk', false);
 
  
+
 result.textContent =
   'LIFF ERROR CODE: ' +
-  String(error.code || 'UNKNOWN');
+  String(error.code || 'UNKNOWN') +
+  ' | MESSAGE: ' +
+  String(error.message || 'No details');
+
 
 
   }
