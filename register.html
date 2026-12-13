@@ -3,7 +3,27 @@
 <style>
 :root{color-scheme:light;--navy:#12324b;--green:#00864a;--mint:#eaf6ef;--muted:#607080;--line:#e2e8ed;--warn:#fff5dd}*{box-sizing:border-box}body{margin:0;background:#f1f5f7;color:var(--navy);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:480px;margin:24px auto;padding:14px}header{background:var(--navy);color:white;padding:24px;border-radius:18px 18px 0 0}header small{color:#a8e1c3;letter-spacing:.04em}h1{font-size:25px;line-height:1.25;margin:8px 0}section{background:white;padding:22px;border-radius:0 0 18px 18px;box-shadow:0 12px 34px #17334b12}.farm{display:inline-flex;align-items:center;gap:8px;background:var(--mint);color:#006d3d;font-weight:700;padding:8px 12px;border-radius:999px;margin:4px 0 16px}.farm:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--green)}.hint,.notice{font-size:14px;color:var(--muted)}.notice{padding:12px;border-radius:10px;background:var(--warn);color:#77551a;margin:14px 0}.profile{border:1px solid var(--line);border-radius:12px;padding:14px;margin:16px 0}.label{font-size:13px;color:var(--muted)}.name{font-weight:700;margin-top:3px;min-height:26px}button{width:100%;border:0;border-radius:12px;padding:15px 16px;background:var(--green);color:white;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.48;cursor:not-allowed}#status{min-height:48px;margin:14px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}footer{text-align:center;color:var(--muted);font-size:12px;padding:16px}.error{color:#a52822}.success{color:#087542}
 </style><script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script></head>
-<body><main><header><small>CPF SMART MAINTENANCE · UAT</small><h1>ลงทะเบียนเข้าใช้งาน</h1><div>สแกน QR ของฟาร์ม แล้วส่งคำขอผ่าน LINE</div></header><section><div id="farm" class="farm">กำลังตรวจสอบ QR…</div><p class="hint">ใช้บัญชี LINE ที่พนักงานใช้ประจำ ไม่ต้องใช้อีเมลหรือรหัสพนักงาน</p><div class="profile"><div class="label">บัญชี LINE ที่จะใช้</div><div id="displayName" class="name">กำลังตรวจสอบ…</div></div><div class="notice">หลังส่งคำขอ ผู้จัดการฟาร์มจะตรวจสอบและเปิดสิทธิ์ให้ก่อนใช้งาน ระบบจะไม่ให้เลือกฟาร์มหรือบทบาทเอง</div><button id="submit" disabled>ส่งคำขอลงทะเบียน</button><p id="status" role="status" aria-live="polite"></p></section><footer>ไม่แสดงหรือบันทึก Token บนหน้าจอ · การลงทะเบียนยังอยู่ในช่วง UAT</footer></main>
+<body><main><header><small>CPF SMART MAINTENANCE · UAT</small><h1>ลงทะเบียนเข้าใช้งาน</h1><div>สแกน QR ของฟาร์ม แล้วส่งคำขอผ่าน LINE</div></header><section><div id="farm" class="farm">กำลังตรวจสอบ QR…</div><p class="hint">ใช้บัญชี LINE ที่พนักงานใช้ประจำ ไม่ต้องใช้อีเมลหรือรหัสพนักงาน</p><div class="profile"><div class="label">บัญชี LINE ที่จะใช้</div><div id="displayName" class="name">กำลังตรวจสอบ…</div></div><div class="notice">หลังส่งคำขอ ผู้จัดการฟาร์มจะตรวจสอบและเปิดสิทธิ์ให้ก่อนใช้งาน ระบบจะไม่ให้เลือกฟาร์มหรือบทบาทเอง</div>
+<p class="hint">
+  โปรดอ่าน
+  <a href="privacy.html" target="_blank"
+     rel="noopener noreferrer">นโยบายความเป็นส่วนตัว</a>
+  และ
+  <a href="terms.html" target="_blank"
+     rel="noopener noreferrer">เงื่อนไขการใช้งาน</a>
+  ก่อนส่งคำขอลงทะเบียน
+</p>
+
+<p class="hint" style="text-align:center">
+  ได้รับอนุมัติแล้ว?
+  <a href="https://liff.line.me/2013102644-WE1pVIjr/maintenance-pilot.html"
+     style="color:#00864a;font-weight:700">
+    เข้าสู่ระบบแจ้งซ่อม
+  </a>
+</p>
+
+<button id="submit" disabled>
+ส่งคำขอลงทะเบียน</button><p id="status" role="status" aria-live="polite"></p></section><footer>ไม่แสดงหรือบันทึก Token บนหน้าจอ · การลงทะเบียนยังอยู่ในช่วง UAT</footer></main>
 <script>
 'use strict';
 const LIFF_ID='2013102644-WE1pVIjr';
