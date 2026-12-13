@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>CPF Smart Maintenance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet"><script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+:root{--navy:#12324b;--green:#00864a;--green2:#eaf6ef;--bg:#f4f7f9;--line:#dce5e9;--muted:#5e7180;--red:#a32d24;--amber:#885f00}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--navy);font:16px/1.5 Kanit,system-ui,sans-serif}header{background:var(--navy);color:#fff;padding:20px max(16px,calc((100vw - 900px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}header small{color:#b4e6c8;display:block;font-size:12px;letter-spacing:.05em}h1{font-size:22px;line-height:1.2;margin:4px 0}.wrap{max-width:900px;margin:18px auto;padding:0 14px 40px}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}.farm{background:var(--green2);color:#006b3d;border-radius:99px;padding:7px 12px;font-weight:600}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin:12px 0;box-shadow:0 5px 18px #1a38500a}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.metric{background:var(--green2);border-radius:12px;padding:14px}.metric b{display:block;font-size:25px}.muted{color:var(--muted);font-size:14px}.alert{padding:12px 14px;border-radius:12px;margin:12px 0;background:#fff4df;color:var(--amber)}.alert.error{background:#fff0ef;color:var(--red)}.alert.ok{background:var(--green2);color:#006b3d}label{display:block;font-weight:500;margin:10px 0 4px}input,select,textarea{width:100%;min-height:48px;border:1px solid #becbd3;border-radius:10px;padding:10px 12px;font:inherit;color:var(--navy);background:#fff}textarea{min-height:74px;resize:vertical}button{border:0;border-radius:11px;background:var(--green);color:white;padding:12px 16px;min-height:48px;font:600 16px Kanit,system-ui;cursor:pointer}button.secondary{background:#e8eef2;color:var(--navy)}button.danger{background:#a32d24}button:disabled{opacity:.55;cursor:not-allowed}.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.job-title{font-size:18px;font-weight:600;margin:0 0 5px}.tag{display:inline-block;background:#eff3f6;border-radius:99px;padding:3px 10px;font-size:13px;margin:2px}.job{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}.job:first-child{border:0;padding-top:0;margin-top:0}.hidden{display:none!important}footer{text-align:center;color:var(--muted);padding:20px;font-size:12px}@media(max-width:600px){header{align-items:flex-start}.wrap{margin:10px auto}.grid{grid-template-columns:1fr}.card{padding:15px}.row{flex-direction:column;align-items:stretch}.row>*{width:100%}}
+</style></head><body>
+<header><div><small>CPF SMART MAINTENANCE · V1.6.4 · STAGING UAT</small><h1>ระบบแจ้งซ่อมประจำฟาร์ม</h1></div><button id="logout" class="secondary hidden" type="button">ออกจากระบบ</button></header>
+<main class="wrap"><div class="toolbar"><span id="farm" class="farm">ฟาร์มสระบัว</span><span id="who" class="muted">กำลังตรวจสอบ LINE…</span></div><div id="status" class="alert" role="status" aria-live="polite">กำลังเริ่มต้น</div><div id="view"></div></main><footer>CPF Smart Maintenance · สำหรับทดสอบเท่านั้น · ห้ามใช้ข้อมูลจริง</footer>
+<script>
+'use strict';
+const LIFF_ID='2013102644-WE1pVIjr';
+const FARM_CODE='SB';
+const API_URL='https://script.google.com/macros/s/AKfycbxC-MEXLmnktzz3lha5piwOwc426X1p3RU9X-1iCz_gBfcz1oSmKYPGyZKGzyCuWR-inA/exec';
+let pendingCreate=null, sending=false, apiReady=false;
+let profile=null, session=null, jobs=[], technicians=[];
+const $=id=>document.getElementById(id);
+function showMessage(text,type){$('status').textContent=text;$('status').className='alert'+(type?' '+type:'');}
+async function server(payload){
+ if(!apiReady) throw new Error('API_NOT_READY');
+ const response=await fetch(API_URL,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(payload)});
+ if(!response.ok) throw new Error('SERVER_UNAVAILABLE');
+ const result=await response.json();
+ if(!result||typeof result.ok!=='boolean') throw new Error('INVALID_RESPONSE');
+ return result;
+}
+async function healthCheck(){
+ const r=await fetch(API_URL+'?health=1',{mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+ const d=await r.json();
+ if(!r.ok||d.ok!==true||d.version!=='V1.6.4-STAGING') throw new Error('API_VERSION_NOT_READY');
+ apiReady=true;
+}
+function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n;}
+function button(text,fn,cls){const b=node('button',cls||'',text);b.type='button';b.addEventListener('click',fn);return b;}
+function fmtDate(v){if(!v)return '';const d=new Date(v);return isNaN(d.getTime())?'':d.toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'});}
+function formField(label,type,name,placeholder){const wrap=node('div');const l=node('label','',label);const i=document.createElement(type==='textarea'?'textarea':type==='select'?'select':'input');i.id=name;i.name=name;if(type!=='textarea'&&type!=='select'){i.type=type||'text';i.placeholder=placeholder||'';}wrap.append(l,i);return wrap;}
+function saveSession(data){session={token:data.sessionToken,role:data.role,farm:data.farm,expiresAt:data.expiresAt};}
+function clearSession(){session=null;$('logout').classList.add('hidden');}
+async function call(action,extra){if(!session&&action!=='login'&&action!=='register_request')throw new Error('SESSION_REQUIRED');return await server(Object.assign({action:action,sessionToken:session?session.token:''},extra||{}));}
+async function registerRequest(){if(!profile||!liff.getIDToken())return;try{const r=await call('register_request',{farmCode:FARM_CODE,displayName:profile.displayName||'',idToken:liff.getIDToken()});if(r.ok||r.message==='REQUEST_PENDING')showMessage('ส่งคำขอแล้ว รอผู้จัดการฟาร์มอนุมัติก่อนใช้งาน','ok');else if(r.message==='REGISTRATION_CLOSED')showMessage('ขณะนี้ฟาร์มยังปิดรับคำขอลงทะเบียน กรุณาติดต่อผู้จัดการฟาร์ม','error');else showMessage('ส่งคำขอไม่สำเร็จ กรุณาลองใหม่','error');}catch(e){showMessage('เชื่อมต่อระบบไม่สำเร็จ กรุณาลองใหม่','error');}}
+function renderLogin(message){$('view').replaceChildren();const c=node('section','card');c.append(node('h2','', 'เข้าใช้งานด้วย LINE'));c.append(node('p','muted','ไม่ต้องใช้ Gmail หรือรหัสผ่าน พนักงานใหม่ส่งคำขอให้ผู้จัดการอนุมัติ'));if(message)c.append(node('p','alert error',message));const b=button('เข้าสู่ระบบ LINE',async()=>{b.disabled=true;try{if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return;}const idToken=liff.getIDToken();if(!idToken)throw new Error();const r=await call('login',{idToken:idToken});if(!r.ok){if(r.message==='ACCESS_DENIED'){c.append(button('ส่งคำขอลงทะเบียน',registerRequest,'secondary'));showMessage('บัญชี LINE ยังไม่ได้รับสิทธิ์ในฟาร์มนี้','error');}else showMessage('ยังไม่สามารถเข้าสู่ระบบได้ ('+r.message+')','error');return;}saveSession(r.data);$('logout').classList.remove('hidden');$('who').textContent=profile.displayName||'พนักงาน';await refresh();}catch(e){showMessage('เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่','error');}finally{b.disabled=false;}});c.append(b);$('view').append(c);}
+async function refresh(){if(!session)return;try{const r=await call('list');if(!r.ok){clearSession();renderLogin('เซสชันหมดอายุหรือสิทธิ์ถูกระงับ กรุณาเข้าสู่ระบบอีกครั้ง');return;}jobs=r.data.items||[];$('farm').textContent='ฟาร์ม'+(session.farm||'สระบัว');$('logout').classList.remove('hidden');showMessage('พร้อมใช้งาน · '+(session.role==='EMPLOYEE'?'พนักงาน':session.role==='TECHNICIAN'?'ช่าง':'ผู้จัดการ'),'ok');if(session.role==='EMPLOYEE')renderEmployee();else if(session.role==='TECHNICIAN')renderTechnician();else if(session.role==='MANAGER')await renderManager();}catch(e){showMessage('โหลดข้อมูลงานไม่สำเร็จ กรุณาตรวจสัญญาณแล้วลองใหม่','error');}}
+function jobCard(item,manager){const c=node('article','job');c.append(node('p','job-title',(item.equipment||'อุปกรณ์')+' · '+(item.status||'')));c.append(node('p','muted',(item.department||'')+' · '+(item.building||'')+' · '+fmtDate(item.createdAt)));c.append(node('p','',item.problem||''));c.append(node('span','tag','ความเร่งด่วน: '+(item.priority||'ปกติ')));if(item.repairDetail)c.append(node('p','muted','ผลซ่อม: '+item.repairDetail));if(manager){const sel=document.createElement('select');sel.setAttribute('aria-label','เลือกช่าง');sel.append(new Option('เลือกช่าง', ''));technicians.forEach(t=>sel.append(new Option(t.displayName,t.userKey)));c.append(sel);if(item.status==='รอรับงาน')c.append(button('มอบหมายช่าง',async()=>{if(!sel.value){showMessage('กรุณาเลือกช่างก่อน','error');return;}await runAction('assign',{requestId:item.requestId,technicianSub:sel.value});}));if(item.status==='รอตรวจรับ'){const note=document.createElement('textarea');note.placeholder='บันทึกผลตรวจรับ';c.append(note);c.append(button('ตรวจรับและปิดงาน',async()=>{if(!note.value.trim()){showMessage('กรุณาบันทึกผลตรวจรับ','error');return;}await runAction('close',{requestId:item.requestId,verificationNote:note.value});}));}}else if(session.role==='TECHNICIAN'&&item.assignedToMe){if(item.status==='รอรับงาน')c.append(button('รับงาน',()=>runAction('accept',{requestId:item.requestId})));if(item.status==='รับงานแล้ว'){if(!item.startedAt)c.append(button('เริ่มงาน',()=>runAction('start',{requestId:item.requestId}),'secondary'));else{c.append(node('p','muted','เริ่มงานแล้ว'));const d=document.createElement('textarea');d.placeholder='สรุปผลการซ่อม';c.append(d);c.append(button('บันทึกผลและส่งตรวจรับ',async()=>{if(!d.value.trim()){showMessage('กรุณาบันทึกผลซ่อม','error');return;}await runAction('complete',{requestId:item.requestId,repairDetail:d.value});}));}}}return c;}
+async function runAction(action,params){try{const r=await call(action,params);if(!r.ok){showMessage('ดำเนินการไม่สำเร็จ ('+r.message+')','error');return;}showMessage('บันทึกเรียบร้อย','ok');await refresh();}catch(e){showMessage('เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่','error');}}
+function renderEmployee(){const v=$('view');v.replaceChildren();const f=node('section','card');f.append(node('h2','','แจ้งซ่อม'));f.append(node('p','muted','กรอกเฉพาะข้อมูลที่จำเป็น'));[['หน่วยงาน','text','department','เช่น หน่วยคลอด'],['โรงเรือน/สถานที่','text','building','ระบุจุดที่พบ'],['อุปกรณ์','text','equipment','เช่น พัดลม, ปั๊มน้ำ'],['อาการที่พบ','textarea','problem','อธิบายสั้น ๆ']].forEach(x=>f.append(formField(x[0],x[1],x[2],x[3])));const p=formField('ความเร่งด่วน','select','priority','');const sel=p.querySelector('select');[['ปกติ','ปกติ'],['เร่งด่วน','เร่งด่วน'],['วิกฤต','วิกฤต']].forEach(x=>sel.append(new Option(x[0],x[1])));f.append(p);f.append(node('p','muted','การแนบรูปจะเปิดหลังอนุมัติสิทธิ์จัดเก็บรูปในระบบ'));const submit=button('บันทึกใบงานทดสอบ',()=>createRepair(submit));f.append(submit);const notice=node('div','muted','บันทึกสำเร็จแล้วจึงส่งข้อความเข้า LINE โดยยืนยันกลุ่มก่อนส่ง');f.append(notice);v.append(f);const list=node('section','card');list.append(node('h2','','งานแจ้งซ่อมของฉัน'));jobs.forEach(j=>list.append(jobCard(j,false)));if(!jobs.length)list.append(node('p','muted','ยังไม่มีรายการแจ้งซ่อม'));v.append(list);}
+async function createRepair(btn){
+ if(sending||!session||session.role!=='EMPLOYEE')return;
+ const fields={department:80,building:100,equipment:120,problem:1000,priority:20};
+ const draft={};
+ for(const [k,max] of Object.entries(fields)){
+   const value=$(k).value.trim();
+   if(!value||value.length>max||/^[=+\-@]/.test(value)){showMessage('ตรวจสอบข้อมูล: '+k,'error');return;}
+   draft[k]=value;
+ }
+ if(pendingCreate&&JSON.stringify(pendingCreate.draft)!==JSON.stringify(draft)){
+   showMessage('มีใบงานที่ยังไม่ทราบผล กรุณาคืนข้อมูลเดิมแล้วส่งซ้ำเพื่อป้องกันใบงานซ้ำ','error');return;
+ }
+ if(!pendingCreate)pendingCreate={draft,requestKey:'web_'+Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')};
+ sending=true;btn.disabled=true;
+ try{
+   const r=await call('create',{...pendingCreate.draft,requestKey:pendingCreate.requestKey});
+   if(!r.ok){showMessage('ยังไม่ยืนยันการบันทึก ('+r.message+') กรุณาตรวจสอบก่อนส่งซ้ำ','error');return;}
+   if(!['REQUEST_CREATED','DUPLICATE_IGNORED'].includes(r.message)||!r.data||!/^SM-[A-F0-9]{24}$/.test(r.data.requestId))throw new Error('INVALID_RESPONSE');
+   const id=r.data.requestId;
+   const savedFarm=session.farm;
+   pendingCreate=null;
+   await refresh();
+   showMessage('บันทึกใบงานแล้ว: '+id+' · ยังไม่ได้ส่ง LINE','ok');
+   const card=node('section','card');card.append(node('h2','','ส่งข้อความใบงานเข้า LINE'));
+   card.append(node('p','muted','ส่งในนามบัญชีของคุณไปยังกลุ่มที่เปิด LIFF เท่านั้น ตรวจสอบว่าเป็นกลุ่มทดสอบที่ถูกต้อง'));
+   const text=['🔧 CPF Smart Maintenance','⚠️ ใบงานทดสอบ STAGING','เลขใบงาน: '+id,'ฟาร์ม: '+savedFarm,'หน่วย: '+draft.department,'โรงเรือน: '+draft.building,'อุปกรณ์: '+draft.equipment,'อาการเสีย: '+draft.problem,'ความเร่งด่วน: '+draft.priority,'สถานะ: '+r.data.status].join('\n');
+   const preview=node('p','',text);preview.style.whiteSpace='pre-wrap';card.append(preview);
+   const send=button('ยืนยันส่งเข้ากลุ่ม LINE',async()=>{
+     send.disabled=true;
+     try{
+       const ctx=liff.getContext();
+       if(!liff.isInClient()||!ctx||ctx.type!=='group')throw new Error('GROUP_REQUIRED');
+       if((await liff.permission.query('chat_message.write')).state!=='granted')throw new Error('PERMISSION_REQUIRED');
+       await liff.sendMessages([{type:'text',text}]);
+       send.textContent='ส่ง LINE สำเร็จ';showMessage('บันทึกใบงานและส่ง LINE สำเร็จ: '+id,'ok');
+     }catch(e){showMessage('ใบงานบันทึกแล้ว แต่ยังยืนยันการส่ง LINE ไม่ได้ กรุณาตรวจในกลุ่มก่อนลองใหม่','error');send.disabled=false;}
+   });card.append(send);$('view').prepend(card);
+ }catch(e){showMessage('ยังไม่ทราบผลการบันทึก กรุณาอย่าปิดหน้าเว็บหรือเปลี่ยนข้อมูล ให้ส่งซ้ำจากหน้านี้ด้วยข้อมูลเดิม','error');}
+ finally{sending=false;btn.disabled=false;}
+}
+function renderTechnician(){const v=$('view');v.replaceChildren();const c=node('section','card');c.append(node('h2','','งานที่ได้รับมอบหมาย'));c.append(button('รีเฟรชรายการ',refresh,'secondary'));jobs.forEach(j=>c.append(jobCard(j,false)));if(!jobs.length)c.append(node('p','muted','ยังไม่มีงานที่มอบหมาย'));v.append(c);}
+async function renderManager(){const v=$('view');v.replaceChildren();const top=node('section','card');top.append(node('h2','','ภาพรวมงานซ่อม'));const d=await call('dashboard');if(d.ok){const grid=node('div','grid');[['ทั้งหมด',d.data.counts.total],['รอรับงาน',d.data.counts.new],['รอตรวจรับ',d.data.counts.review],['เร่งด่วน/วิกฤต',d.data.counts.urgent+d.data.counts.critical]].forEach(x=>{const m=node('div','metric');m.append(node('span','muted',x[0]),node('b','',x[1]));grid.append(m);});top.append(grid);}top.append(button('โหลดรายการงานและคำขอ',refresh,'secondary'));v.append(top);const tech=await call('listTechnicians');technicians=tech.ok?tech.data.items:[];const pending=await call('listPending');const pc=node('section','card');pc.append(node('h2','','คำขอเข้าใช้งาน'));const users=pending.ok?pending.data.items:[];if(!users.length)pc.append(node('p','muted','ไม่มีคำขอรออนุมัติ'));users.forEach(u=>{const row=node('div','job');row.append(node('strong','',u.displayName),node('span','muted',' · '+fmtDate(u.requestedAt)));const role=document.createElement('select');role.append(new Option('พนักงาน','EMPLOYEE'),new Option('ช่าง','TECHNICIAN'));row.append(role);row.append(button('อนุมัติ',()=>runAction('approveUser',{userKey:u.userKey,targetRole:role.value})));row.append(button('ปฏิเสธ',()=>runAction('rejectUser',{userKey:u.userKey}),'danger'));pc.append(row);});v.append(pc);const list=node('section','card');list.append(node('h2','','ติดตามและมอบหมายงาน'));jobs.forEach(j=>list.append(jobCard(j,true)));if(!jobs.length)list.append(node('p','muted','ยังไม่มีรายการงานซ่อม'));v.append(list);}
+$('logout').addEventListener('click',async()=>{if(sending||pendingCreate){showMessage('กรุณาตรวจสอบผลใบงานที่ค้างก่อนออกจากระบบ','error');return;}let revoked=false;try{revoked=(await call('logout')).ok===true;}catch(e){}clearSession();renderLogin();showMessage(revoked?'ออกจากระบบแล้ว':'ออกจากหน้าจอแล้ว แต่ยังยืนยันการยกเลิก Session ฝั่ง Server ไม่ได้',revoked?'ok':'error');});
+async function init(){try{if(!window.liff||!LIFF_ID){renderLogin('ยังไม่ได้ตั้งค่า LINE LIFF');return;}await liff.init({liffId:LIFF_ID});await healthCheck();if(!liff.isLoggedIn()){renderLogin('กรุณาเข้าสู่ระบบ LINE เพื่อเข้าใช้งาน');return;}profile=await liff.getProfile();$('who').textContent=profile.displayName||'บัญชี LINE';renderLogin();showMessage('ยืนยันบัญชี LINE แล้ว · เข้าสู่ระบบหรือส่งคำขอให้ผู้จัดการ','ok');}catch(e){$('view').replaceChildren();showMessage(e.message==='API_VERSION_NOT_READY'?'รอ Deploy Backend V1.6.4 STAGING — ยังไม่เปิดรับใบงาน':'ตรวจสอบ LINE หรือ API ไม่สำเร็จ กรุณาเปิดใหม่','error');}}
+init();
+</script></body></html>
